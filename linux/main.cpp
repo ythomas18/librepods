@@ -16,6 +16,7 @@
 #include <QLibraryInfo>
 #include <QDir>
 #include <QStandardPaths>
+#include <QMap>
 
 #include "airpods_packets.h"
 #include "logger.h"
@@ -47,6 +48,7 @@ class AirPodsTrayApp : public QObject {
     Q_PROPERTY(DeviceInfo *deviceInfo READ deviceInfo CONSTANT)
     Q_PROPERTY(QString phoneMacStatus READ phoneMacStatus NOTIFY phoneMacStatusChanged)
     Q_PROPERTY(bool hearingAidEnabled READ hearingAidEnabled WRITE setHearingAidEnabled NOTIFY hearingAidEnabledChanged)
+    Q_PROPERTY(bool lowBatteryAlerts READ lowBatteryAlerts WRITE setLowBatteryAlerts NOTIFY lowBatteryAlertsChanged)
 
 public:
     AirPodsTrayApp(bool debugMode, bool hideOnStart, QQmlApplicationEngine *parent = nullptr)
@@ -71,6 +73,13 @@ public:
         connect(m_deviceInfo, &DeviceInfo::conversationalAwarenessChanged, trayManager, &TrayIconManager::updateConversationalAwareness);
         connect(trayManager, &TrayIconManager::notificationsEnabledChanged, this, &AirPodsTrayApp::saveNotificationsEnabled);
         connect(trayManager, &TrayIconManager::notificationsEnabledChanged, this, &AirPodsTrayApp::notificationsEnabledChanged);
+
+        // Tray battery details + low battery alerts
+        m_lowBatteryAlerts = m_settings->value("notifications/lowBattery", true).toBool();
+        connect(m_deviceInfo->getBattery(), &Battery::batteryStatusChanged, this, &AirPodsTrayApp::onBatteryChanged);
+        connect(m_deviceInfo, &DeviceInfo::deviceNameChanged, this, &AirPodsTrayApp::updateTrayInfo);
+        connect(this, &AirPodsTrayApp::airPodsStatusChanged, this, &AirPodsTrayApp::updateTrayInfo);
+        updateTrayInfo();
 
         // Initialize MediaController and connect signals
         mediaController = new MediaController(this);
@@ -137,6 +146,7 @@ public:
     DeviceInfo *deviceInfo() const { return m_deviceInfo; }
     QString phoneMacStatus() const { return m_phoneMacStatus; }
     bool hearingAidEnabled() const { return m_deviceInfo->hearingAidEnabled(); }
+    bool lowBatteryAlerts() const { return m_lowBatteryAlerts; }
 
 private:
     bool debugMode;
@@ -381,6 +391,40 @@ public slots:
 
         writePacketToSocket(packet, "Hearing aid packet written: ");
         m_deviceInfo->setHearingAidEnabled(enabled);
+    }
+
+    void setVolumeSwipe(bool enabled)
+    {
+        LOG_INFO("Setting volume swipe to: " << (enabled ? "enabled" : "disabled"));
+        if (writePacketToSocket(enabled ? AirPodsPackets::VolumeSwipe::ENABLED : AirPodsPackets::VolumeSwipe::DISABLED,
+                                "Volume swipe packet written: "))
+            m_deviceInfo->setVolumeSwipe(enabled);
+    }
+
+    void setAdaptiveVolume(bool enabled)
+    {
+        LOG_INFO("Setting personalized volume to: " << (enabled ? "enabled" : "disabled"));
+        if (writePacketToSocket(enabled ? AirPodsPackets::AdaptiveVolume::ENABLED : AirPodsPackets::AdaptiveVolume::DISABLED,
+                                "Adaptive volume packet written: "))
+            m_deviceInfo->setAdaptiveVolume(enabled);
+    }
+
+    void setAllowOffOption(bool enabled)
+    {
+        LOG_INFO("Setting allow off option to: " << (enabled ? "enabled" : "disabled"));
+        if (writePacketToSocket(enabled ? AirPodsPackets::AllowOffOption::ENABLED : AirPodsPackets::AllowOffOption::DISABLED,
+                                "Allow off option packet written: "))
+            m_deviceInfo->setAllowOffOption(enabled);
+    }
+
+    void setLowBatteryAlerts(bool enabled)
+    {
+        if (m_lowBatteryAlerts == enabled)
+            return;
+        m_lowBatteryAlerts = enabled;
+        m_lowBatteryNotified.clear();
+        m_settings->setValue("notifications/lowBattery", enabled);
+        emit lowBatteryAlertsChanged(enabled);
     }
 
     bool writePacketToSocket(const QByteArray &packet, const QString &logMessage)
@@ -753,6 +797,27 @@ private slots:
                 LOG_INFO("One Bud ANC mode received: " << m_deviceInfo->oneBudANCMode());
             }
         }
+        else if (data.startsWith(AirPodsPackets::VolumeSwipe::HEADER)) {
+            if (auto value = AirPodsPackets::VolumeSwipe::parseState(data))
+            {
+                m_deviceInfo->setVolumeSwipe(value.value());
+                LOG_INFO("Volume swipe received: " << value.value());
+            }
+        }
+        else if (data.startsWith(AirPodsPackets::AdaptiveVolume::HEADER)) {
+            if (auto value = AirPodsPackets::AdaptiveVolume::parseState(data))
+            {
+                m_deviceInfo->setAdaptiveVolume(value.value());
+                LOG_INFO("Personalized volume received: " << value.value());
+            }
+        }
+        else if (data.startsWith(AirPodsPackets::AllowOffOption::HEADER)) {
+            if (auto value = AirPodsPackets::AllowOffOption::parseState(data))
+            {
+                m_deviceInfo->setAllowOffOption(value.value());
+                LOG_INFO("Allow off option received: " << value.value());
+            }
+        }
         else
         {
             LOG_DEBUG("Unrecognized packet format: " << data.toHex());
@@ -948,6 +1013,96 @@ public:
         }
     }
 
+    // Battery details shown at the top of the tray menu
+    void updateTrayInfo()
+    {
+        Battery *b = m_deviceInfo->getBattery();
+        auto line = [](const QString &label, int level, bool charging) {
+            return label + QStringLiteral(" : ") + QString::number(level) + QStringLiteral(" %")
+                   + (charging ? QStringLiteral("  ⚡") : QString());
+        };
+
+        QStringList lines;
+        if (b->isHeadsetAvailable())
+            lines << line(tr("Headphones"), b->getHeadsetLevel(), b->isHeadsetCharging());
+        if (b->isLeftPodAvailable())
+            lines << line(tr("Left"), b->getLeftPodLevel(), b->isLeftPodCharging());
+        if (b->isRightPodAvailable())
+            lines << line(tr("Right"), b->getRightPodLevel(), b->isRightPodCharging());
+        if (b->isCaseAvailable())
+            lines << line(tr("Case"), b->getCaseLevel(), b->isCaseCharging());
+
+        QString title = m_deviceInfo->deviceName().isEmpty() ? QStringLiteral("AirPods") : m_deviceInfo->deviceName();
+        if (!areAirpodsConnected())
+            title += QStringLiteral(" — ") + tr("Disconnected");
+
+        trayManager->setBatteryInfo(title, lines);
+        trayManager->setConnected(areAirpodsConnected());
+    }
+
+    void onBatteryChanged()
+    {
+        updateTrayInfo();
+        if (!m_lowBatteryAlerts)
+            return;
+
+        Battery *b = m_deviceInfo->getBattery();
+        struct Item { Battery::Component id; QString name; bool available; int level; bool charging; };
+        const Item items[] = {
+            { Battery::Component::Left, tr("Left AirPod"), b->isLeftPodAvailable(), b->getLeftPodLevel(), b->isLeftPodCharging() },
+            { Battery::Component::Right, tr("Right AirPod"), b->isRightPodAvailable(), b->getRightPodLevel(), b->isRightPodCharging() },
+            { Battery::Component::Headset, tr("Headphones"), b->isHeadsetAvailable(), b->getHeadsetLevel(), b->isHeadsetCharging() },
+        };
+
+        QStringList alerts;
+        for (const Item &it : items) {
+            const int key = static_cast<int>(it.id);
+            if (!it.available || it.level <= 0)
+                continue;
+            if (it.charging || it.level > 25) {   // re-arm once charged
+                m_lowBatteryNotified.remove(key);
+                continue;
+            }
+            const int threshold = it.level <= 10 ? 10 : (it.level <= 20 ? 20 : 0);
+            const int already = m_lowBatteryNotified.value(key, 0);
+            if (threshold && (already == 0 || threshold < already)) {
+                m_lowBatteryNotified[key] = threshold;
+                alerts << it.name + QStringLiteral(" : ") + QString::number(it.level) + QStringLiteral(" %");
+            }
+        }
+        if (!alerts.isEmpty())
+            trayManager->showNotification(tr("Low battery"), alerts.join(QStringLiteral("\n")));
+    }
+
+    // Used by librepods-ctl
+    QString statusText() const
+    {
+        Battery *b = m_deviceInfo->getBattery();
+        QStringList parts;
+        const bool connected = areAirpodsConnected();
+        parts << (connected ? QStringLiteral("connected") : QStringLiteral("disconnected"));
+        static const char *modes[] = { "off", "anc", "transparency", "adaptive" };
+        const int mode = m_deviceInfo->noiseControlModeInt();
+        if (connected && mode >= 0 && mode < 4)
+            parts << QStringLiteral("mode=") + QLatin1String(modes[mode]);
+        auto level = [](const char *name, int lvl, bool charging) {
+            return QLatin1String(name) + QStringLiteral("=") + QString::number(lvl) + (charging ? QStringLiteral("+") : QString());
+        };
+        if (b->isHeadsetAvailable()) parts << level("headset", b->getHeadsetLevel(), b->isHeadsetCharging());
+        if (b->isLeftPodAvailable()) parts << level("left", b->getLeftPodLevel(), b->isLeftPodCharging());
+        if (b->isRightPodAvailable()) parts << level("right", b->getRightPodLevel(), b->isRightPodCharging());
+        if (b->isCaseAvailable()) parts << level("case", b->getCaseLevel(), b->isCaseCharging());
+        return parts.join(QLatin1Char(' ')) + QLatin1Char('\n');
+    }
+
+    // Visual feedback when the mode is changed from a keyboard shortcut
+    void notifyModeRequested(int mode)
+    {
+        const QString names[] = { tr("Off"), tr("Noise Cancellation"), tr("Transparency"), tr("Adaptive") };
+        if (mode >= 0 && mode < 4)
+            trayManager->showNotification(tr("Noise Control"), names[mode]);
+    }
+
     void loadMainModule() {
         parent->load(QUrl(QStringLiteral("qrc:/linux/Main.qml")));
     }
@@ -969,6 +1124,7 @@ signals:
     void oneBudANCModeChanged(bool enabled);
     void phoneMacStatusChanged();
     void hearingAidEnabledChanged(bool enabled);
+    void lowBatteryAlertsChanged(bool enabled);
 
 private:
     QBluetoothSocket *socket = nullptr;
@@ -986,9 +1142,15 @@ private:
     BleManager *m_bleManager;
     SystemSleepMonitor *m_systemSleepMonitor = nullptr;
     QString m_phoneMacStatus;
+    bool m_lowBatteryAlerts = true;
+    QMap<int, int> m_lowBatteryNotified;
 };
 
 int main(int argc, char *argv[]) {
+    // The UI draws its own controls: use the customizable Basic style
+    if (qEnvironmentVariableIsEmpty("QT_QUICK_CONTROLS_STYLE"))
+        qputenv("QT_QUICK_CONTROLS_STYLE", "Basic");
+
     QApplication app(argc, argv);
 
     // Load translations
@@ -1100,6 +1262,26 @@ int main(int argc, char *argv[]) {
             }
             else if (msg == "noise:adaptive") {
                 trayApp->setNoiseControlModeInt(3);
+            }
+            else if (msg == "noise:toggle" || msg == "noise:next") {
+                const int cur = trayApp->deviceInfo()->noiseControlModeInt();
+                const int next = (msg == "noise:toggle") ? (cur == 1 ? 2 : 1) : (cur + 1) % 4;
+                trayApp->setNoiseControlModeInt(next);
+                trayApp->notifyModeRequested(next);
+            }
+            else if (msg == "ca:toggle" || msg == "ca:on" || msg == "ca:off") {
+                const bool enable = (msg == "ca:toggle") ? !trayApp->deviceInfo()->conversationalAwareness()
+                                                         : (msg == "ca:on");
+                trayApp->setConversationalAwareness(enable);
+            }
+            else if (msg == "open" || msg == "settings") {
+                if (!engine.rootObjects().isEmpty())
+                    QMetaObject::invokeMethod(engine.rootObjects().first(), "reopen",
+                                              Q_ARG(QVariant, msg == "settings" ? QStringLiteral("settings") : QStringLiteral("app")));
+            }
+            else if (msg == "status") {
+                socket->write(trayApp->statusText().toUtf8());
+                socket->flush();
             }
             else
             {

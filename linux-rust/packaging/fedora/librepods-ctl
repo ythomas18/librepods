@@ -1,0 +1,7 @@
+#!/bin/sh
+# Control a running LibrePods instance, e.g. from a keyboard shortcut.
+# Example: librepods-ctl noise:toggle
+if [ $# -eq 0 ]; then
+    exec librepods --ctl help
+fi
+exec librepods --ctl "$1"

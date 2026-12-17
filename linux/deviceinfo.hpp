@@ -20,6 +20,9 @@ class DeviceInfo : public QObject
     Q_PROPERTY(QString deviceName READ deviceName WRITE setDeviceName NOTIFY deviceNameChanged)
     Q_PROPERTY(Battery *battery READ getBattery CONSTANT)
     Q_PROPERTY(bool oneBudANCMode READ oneBudANCMode WRITE setOneBudANCMode NOTIFY oneBudANCModeChanged)
+    Q_PROPERTY(bool volumeSwipe READ volumeSwipe NOTIFY volumeSwipeChanged)
+    Q_PROPERTY(bool adaptiveVolume READ adaptiveVolume NOTIFY adaptiveVolumeChanged)
+    Q_PROPERTY(bool allowOffOption READ allowOffOption NOTIFY allowOffOptionChanged)
     Q_PROPERTY(AirPodsModel model READ model WRITE setModel NOTIFY modelChanged)
     Q_PROPERTY(bool adaptiveModeActive READ adaptiveModeActive NOTIFY noiseControlModeChangedInt)
     Q_PROPERTY(QString podIcon READ podIcon NOTIFY modelChanged)
@@ -108,6 +111,24 @@ public:
             m_oneBudANCMode = enabled;
             emit oneBudANCModeChanged(enabled);
         }
+    }
+
+    bool volumeSwipe() const { return m_volumeSwipe; }
+    void setVolumeSwipe(bool enabled)
+    {
+        if (m_volumeSwipe != enabled) { m_volumeSwipe = enabled; emit volumeSwipeChanged(enabled); }
+    }
+
+    bool adaptiveVolume() const { return m_adaptiveVolume; }
+    void setAdaptiveVolume(bool enabled)
+    {
+        if (m_adaptiveVolume != enabled) { m_adaptiveVolume = enabled; emit adaptiveVolumeChanged(enabled); }
+    }
+
+    bool allowOffOption() const { return m_allowOffOption; }
+    void setAllowOffOption(bool enabled)
+    {
+        if (m_allowOffOption != enabled) { m_allowOffOption = enabled; emit allowOffOptionChanged(enabled); }
     }
 
     AirPodsModel model() const { return m_model; }
@@ -215,6 +236,9 @@ signals:
     void deviceNameChanged(const QString &name);
     void primaryChanged();
     void oneBudANCModeChanged(bool enabled);
+    void volumeSwipeChanged(bool enabled);
+    void adaptiveVolumeChanged(bool enabled);
+    void allowOffOptionChanged(bool enabled);
     void modelChanged();
     void bluetoothAddressChanged(const QString &address);
 
@@ -229,6 +253,9 @@ private:
     QByteArray m_magicAccIRK;
     QByteArray m_magicAccEncKey;
     bool m_oneBudANCMode = false;
+    bool m_volumeSwipe = false;
+    bool m_adaptiveVolume = false;
+    bool m_allowOffOption = false;
     AirPodsModel m_model = AirPodsModel::Unknown;
     QString m_modelNumber;
     QString m_manufacturer;

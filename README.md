@@ -27,6 +27,39 @@
 </a>
 </div>
 
+# About this fork
+
+This fork focuses on **Linux desktop use (tested on Fedora)**. On top of upstream LibrePods it adds:
+
+**Linux – Rust version ([`linux-rust/`](/linux-rust/README.md), recommended)**
+- Redesigned one-page interface: AirPods pictures matched to your model, battery cards, listening mode tiles, grouped settings
+- Apple-like light/dark theme that follows the desktop setting
+- French translation (automatic when the system language is French)
+- New settings: Volume Swipe and Noise Cancellation with one AirPod
+- Battery levels in the tray menu and low battery notifications (20% / 10%)
+- `librepods-ctl` commands for keyboard shortcuts and scripts (`noise:toggle`, `noise:next`, `ca:toggle`, `status`…)
+- Single instance, and no crash when the desktop has no system tray
+- One-command Fedora installer that builds and installs an RPM
+
+**Linux – Qt version ([`linux/`](/linux/README.md))**
+- Redesigned QML interface (battery rings, mode tiles, light/dark theme), French translation, the same extra settings, tray battery details, low battery alerts and shortcut commands, plus a Fedora installer
+
+## Quick install on Fedora
+
+```bash
+git clone https://github.com/ythomas18/librepods.git
+cd librepods
+./linux-rust/packaging/fedora/install.sh
+```
+
+Uninstall with `./linux-rust/packaging/fedora/install.sh --uninstall`. On GNOME, install the *AppIndicator and KStatusNotifierItem Support* extension to get the tray icon.
+
+> Windows and macOS are not supported: the Linux app relies on BlueZ, D-Bus and PipeWire/PulseAudio, and Windows does not let applications open the Bluetooth L2CAP channel AirPods use for their settings. macOS already supports AirPods natively. See [Alternates for other platforms](#alternates-for-other-platforms).
+
+## Use of AI in this fork
+
+The changes listed above (UI redesigns, new settings wiring, tray and notification features, control socket, translations and Fedora packaging) were written with the help of an AI assistant (Claude) and tested on the maintainer's Fedora machine.
+
 # What is LibrePods?
 
 LibrePods allows you to use AirPods features that are exclusive to Apple devices. It implements the proprietary protocol used to exchange data between AirPods and Apple devices, enabling features like changing noise control modes, fast ear detection, accurate battery status, head gestures, conversational awareness, and more on non-Apple platforms.
@@ -102,7 +135,8 @@ Check out [PR #655](https://github.com/librepods-org/librepods/pull/655).
 # Installation
 
 - [**Android**](/android/README.md)
-- [**Linux**](/linux/README.md)
+- [**Linux (Rust, recommended in this fork)**](/linux-rust/README.md)
+- [**Linux (Qt)**](/linux/README.md)
 
 # VendorID Spoofing
 

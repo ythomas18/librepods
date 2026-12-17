@@ -4,7 +4,7 @@ project(linux VERSION 0.1 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
-find_package(Qt6 REQUIRED COMPONENTS Quick Widgets Bluetooth DBus LinguistTools)
+find_package(Qt6 6.5 REQUIRED COMPONENTS Quick Widgets Bluetooth DBus LinguistTools)
 find_package(OpenSSL REQUIRED)
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(PULSEAUDIO REQUIRED libpulse)
@@ -14,6 +14,7 @@ qt_standard_project_setup()
 # Translation files
 set(TS_FILES
     translations/librepods_tr.ts
+    translations/librepods_fr.ts
 )
 
 qt_add_executable(librepods
@@ -46,11 +47,29 @@ qt_add_executable(librepods
     systemsleepmonitor.hpp
 )
 
+# Design tokens shared by every QML file
+set_source_files_properties(Theme.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
+
 qt_add_qml_module(librepods
     URI linux
     VERSION 1.0
     QML_FILES
         Main.qml
+        Theme.qml
+        Card.qml
+        SectionLabel.qml
+        Divider.qml
+        SettingRow.qml
+        ToggleRow.qml
+        ToggleSwitch.qml
+        PillButton.qml
+        IconButton.qml
+        InputField.qml
+        Stepper.qml
+        ShortcutRow.qml
+        ModeIcon.qml
+        NoiseModeSelector.qml
+        BatteryRing.qml
         BatteryIndicator.qml
         SegmentedControl.qml
         PodColumn.qml

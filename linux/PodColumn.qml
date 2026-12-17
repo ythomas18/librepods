@@ -1,39 +1,43 @@
-import QtQuick 2.15
+import QtQuick
+import QtQuick.Layouts
 
-Column {
+// One battery gauge with its percentage and label.
+ColumnLayout {
     id: root
     property bool inEar: true
     property string iconSource
     property int batteryLevel: 0
     property bool isCharging: false
-    property string indicator: ""
-    property real targetOpacity: inEar ? 1 : 0.5
+    property string indicator: ""   // "L", "R" or ""
+    property string label: ""
+    property real ringSize: 96
 
-    Timer {
-        id: opacityTimer
-        interval: 50
-        onTriggered: root.opacity = root.targetOpacity
+    spacing: 6
+    opacity: inEar ? 1 : 0.5
+    Behavior on opacity { NumberAnimation { duration: 250 } }
+
+    BatteryRing {
+        Layout.alignment: Qt.AlignHCenter
+        ringSize: root.ringSize
+        imageScale: root.indicator === "" ? 0.62 : 0.56
+        level: root.batteryLevel
+        charging: root.isCharging
+        imageSource: root.iconSource
+        mirror: root.indicator === "R"
     }
 
-    onInEarChanged: {
-        opacityTimer.restart()
+    Text {
+        Layout.alignment: Qt.AlignHCenter
+        text: root.batteryLevel + "%"
+        color: Theme.text
+        font.pixelSize: 17
+        font.weight: Font.Bold
     }
 
-    spacing: 5
-
-    Image {
-        source: parent.iconSource
-        width: parent.indicator === "" ? 92 : 72
-        height: 72
-        fillMode: Image.PreserveAspectFit
-        mipmap: true
-        mirror: parent.indicator === "R"
-        anchors.horizontalCenter: parent.horizontalCenter
-    }
-
-    BatteryIndicator {
-        batteryLevel: parent.batteryLevel
-        isCharging: parent.isCharging
-        indicator: parent.indicator
+    Text {
+        Layout.alignment: Qt.AlignHCenter
+        text: root.label
+        color: Theme.subtext
+        font.pixelSize: 12
     }
 }

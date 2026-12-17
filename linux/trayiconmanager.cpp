@@ -54,10 +54,51 @@ void TrayIconManager::updateConversationalAwareness(bool enabled)
     caToggleAction->setChecked(enabled);
 }
 
+void TrayIconManager::setBatteryInfo(const QString &title, const QStringList &lines)
+{
+    for (QAction *action : std::as_const(infoActions))
+    {
+        trayMenu->removeAction(action);
+        action->deleteLater();
+    }
+    infoActions.clear();
+
+    if (title.isEmpty() && lines.isEmpty())
+        return;
+
+    auto addInfo = [this](const QString &text, bool bold) {
+        QAction *action = new QAction(text, trayMenu);
+        action->setEnabled(false);
+        if (bold)
+        {
+            QFont font = action->font();
+            font.setBold(true);
+            action->setFont(font);
+        }
+        trayMenu->insertAction(openAction, action);
+        infoActions << action;
+    };
+
+    addInfo(title, true);
+    for (const QString &line : lines)
+        addInfo(line, false);
+
+    QAction *separator = new QAction(trayMenu);
+    separator->setSeparator(true);
+    trayMenu->insertAction(openAction, separator);
+    infoActions << separator;
+}
+
+void TrayIconManager::setConnected(bool connected)
+{
+    caToggleAction->setEnabled(connected);
+    noiseControlGroup->setEnabled(connected);
+}
+
 void TrayIconManager::setupMenuActions()
 {
     // Open action
-    QAction *openAction = new QAction(tr("Open"), trayMenu);
+    openAction = new QAction(tr("Open"), trayMenu);
     trayMenu->addAction(openAction);
     connect(openAction, &QAction::triggered, qApp, [this](){emit openApp();});
 

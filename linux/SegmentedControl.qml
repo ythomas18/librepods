@@ -1,115 +1,74 @@
-pragma ComponentBehavior: Bound
+import QtQuick
 
-import QtQuick 2.15
-import QtQuick.Controls 2.15
-
-Control {
+// Segmented control with a sliding highlight.
+// `currentIndex` follows the backend; `activated(index)` fires on user choice.
+Rectangle {
     id: root
-
-    // Properties
-    property var model: ["Option 1", "Option 2"] // Default model
+    property var model: []
     property int currentIndex: 0
+    signal activated(int index)
 
-    // Colors using system palette
-    readonly property color backgroundColor: palette.light
-    readonly property color selectedColor: palette.highlight
-    readonly property color textColor: palette.buttonText
-    readonly property color selectedTextColor: palette.highlightedText
+    property int _sel: 0
+    onCurrentIndexChanged: _sel = currentIndex
+    Component.onCompleted: _sel = currentIndex
 
-    // System palette
-    SystemPalette {
-        id: palette
-    }
+    readonly property real segW: (width - 6) / Math.max(1, model.length)
 
-    // Internal properties
-    padding: 6
-    implicitHeight: 32
-    // Removed: implicitWidth: Math.max(200, model.length * 100)
-
-    // Set focus policy to enable keyboard navigation
-    focusPolicy: Qt.StrongFocus
+    implicitWidth: 300
+    implicitHeight: 36
+    radius: Theme.smallRadius
+    color: Theme.surface2
     activeFocusOnTab: true
 
-    // Styling
-    background: Rectangle {
-        radius: height / 2
-        color: root.backgroundColor
-        border.width: root.activeFocus ? 1 : 0
-        border.color: root.selectedColor
+    function choose(i) {
+        if (i < 0 || i >= model.length || i === _sel) return
+        _sel = i
+        activated(i)
+    }
+    Keys.onLeftPressed: choose(_sel - 1)
+    Keys.onRightPressed: choose(_sel + 1)
+
+    Rectangle {
+        y: 3
+        x: 3 + root._sel * root.segW
+        width: root.segW
+        height: root.height - 6
+        radius: Theme.smallRadius - 2
+        color: Theme.segmentSel
+        border.width: 1
+        border.color: root.activeFocus ? Theme.accent : Theme.border
+        Behavior on x { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
     }
 
-    contentItem: Row {
-        spacing: root.padding
+    Row {
+        x: 3
+        y: 3
+        height: root.height - 6
 
         Repeater {
             model: root.model
-
-            delegate: Button {
-                id: segmentButton
+            delegate: Item {
+                id: seg
                 required property int index
-                required property string modelData
-                text: modelData
-                // Removed: width: (root.availableWidth - (root.model.length - 1) * root.padding) / root.model.length
-                height: root.availableHeight
-                focusPolicy: Qt.NoFocus // Let the root control handle focus
+                required property var modelData
+                width: root.segW
+                height: parent.height
 
-                // Add explicit text color
-                contentItem: Text {
-                    text: segmentButton.text
-                    font: segmentButton.font
-                    color: root.currentIndex === segmentButton.index ? root.selectedTextColor : root.textColor
-                    horizontalAlignment: Text.AlignHCenter
-                    verticalAlignment: Text.AlignVCenter
-                    leftPadding: 2
-                    rightPadding: 2
+                Text {
+                    anchors.centerIn: parent
+                    width: parent.width - 8
+                    text: seg.modelData
                     elide: Text.ElideRight
+                    horizontalAlignment: Text.AlignHCenter
+                    font.pixelSize: 13
+                    font.weight: root._sel === seg.index ? Font.DemiBold : Font.Normal
+                    color: root._sel === seg.index ? Theme.text : Theme.subtext
                 }
-
-                background: Rectangle {
-                    radius: height / 2
-                    color: root.currentIndex === segmentButton.index ? root.selectedColor : "transparent"
-                    border.width: 0
-
-                    Behavior on color {
-                        ColorAnimation {
-                            duration: 600
-                            easing.type: Easing.OutQuad
-                        }
-                    }
+                MouseArea {
+                    anchors.fill: parent
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: root.choose(seg.index)
                 }
-
-                onClicked: {
-                    if (root.currentIndex !== index) {
-                        root.currentIndex = index;
-                    }
-                }
-            }
-        }
-    }
-
-    // Handle key events for navigation
-    Keys.onPressed: event => {
-        if (event.key === Qt.Key_Left) {
-            if (root.currentIndex > 0) {
-                root.currentIndex--;
-                event.accepted = true;
-            }
-        } else if (event.key === Qt.Key_Right) {
-            if (root.currentIndex < root.model.length - 1) {
-                root.currentIndex++;
-                event.accepted = true;
-            }
-        } else if (event.key === Qt.Key_Home) {
-            root.currentIndex = 0;
-            event.accepted = true;
-        } else if (event.key === Qt.Key_End) {
-            root.currentIndex = root.model.length - 1;
-            event.accepted = true;
-        } else if (event.key >= Qt.Key_1 && event.key <= Qt.Key_9) {
-            const index = event.key - Qt.Key_1;
-            if (index <= root.model.length) {
-                root.currentIndex = index;
-                event.accepted = true;
             }
         }
     }

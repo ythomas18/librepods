@@ -1,5 +1,28 @@
 # LibrePods on Linux
 
+> **Fork note — Fedora install & new UI**
+>
+> The Rust version in [`../linux-rust`](../linux-rust/README.md) is the recommended one in this fork. This Qt version is kept as an alternative.
+>
+> This fork ships a redesigned interface (cards, battery rings, light/dark theme, French translation).
+> To build and install it on Fedora (creates an RPM and installs it with `dnf`):
+>
+> ```bash
+> ./linux/packaging/fedora/install.sh
+> ```
+>
+> Uninstall with `./linux/packaging/fedora/install.sh --uninstall`.
+>
+> **Keyboard shortcuts** — bind any of these commands in *Settings → Keyboard → Custom Shortcuts* (GNOME) or *System Settings → Shortcuts → Add Command* (KDE):
+>
+> | Command | Action |
+> |---|---|
+> | `librepods-ctl noise:toggle` | Noise Cancellation ⇄ Transparency |
+> | `librepods-ctl noise:next` | Cycle through all modes |
+> | `librepods-ctl ca:toggle` | Toggle Conversational Awareness |
+> | `librepods-ctl open` / `settings` | Show the window |
+> | `librepods-ctl status` | Print mode and battery levels |
+
 A new rewrite is being worked upon. Please look at the list of features in the root README to see what's supported in the new version. 
 
 The rewrite can be found in the `linux/rust` branch [here](https://github.com/kavishdevar/librepods/tree/linux/rust/linux-rust). Follow the development in [PR #241](https://github.com/kavishdevar/librepods/pull/241). 

@@ -1,20 +1,17 @@
-import QtQuick 2.15
-import QtQuick.Controls 2.15
-import QtQuick.Layouts 1.15
-import QtQuick.Window 2.15
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Layouts
+import QtQuick.Window
 
 Window {
     id: root
-    title: "Magic Cloud Keys QR Code"
+    title: qsTr("Magic Cloud Keys")
     flags: Qt.Dialog
     modality: Qt.WindowModal
+    color: Theme.bg
 
-    // Use system palette for dynamic theming
-    SystemPalette { id: systemPalette }
-    color: systemPalette.window // Background adapts to theme
-
-    width: Math.min(Screen.width * 0.8, 300)
-    height: Math.min(Screen.height * 0.7, 350)
+    width: Math.min(Screen.width * 0.8, 340)
+    height: Math.min(Screen.height * 0.8, 430)
 
     property string irk: ""
     property string encKey: ""
@@ -22,24 +19,34 @@ Window {
     ColumnLayout {
         anchors.fill: parent
         anchors.margins: 20
-        spacing: 20
+        spacing: 16
 
-        // QR Code Container
+        Text {
+            Layout.fillWidth: true
+            text: qsTr("Magic Cloud Keys")
+            horizontalAlignment: Text.AlignHCenter
+            color: Theme.text
+            font.pixelSize: 18
+            font.weight: Font.Bold
+        }
+
+        // QR codes need a light background to be scannable, whatever the theme
         Rectangle {
-            id: qrContainer
             Layout.fillWidth: true
             Layout.fillHeight: true
-            Layout.minimumHeight: width
-            radius: 4
-            color: systemPalette.base
-            border.color: systemPalette.mid
+            Layout.minimumHeight: 160
+            radius: Theme.radius
+            color: "white"
+            border.width: 1
+            border.color: Theme.border
 
             Image {
                 id: qrCodeImage
                 anchors.centerIn: parent
-                width: Math.min(parent.width * 0.9, parent.height * 0.9)
+                width: Math.min(parent.width, parent.height) - 32
                 height: width
                 fillMode: Image.PreserveAspectFit
+                smooth: false
                 source: "image://qrcode/" + root.encKey + ";" + root.irk
 
                 BusyIndicator {
@@ -47,23 +54,28 @@ Window {
                     running: qrCodeImage.status === Image.Loading
                 }
 
-                Label {
+                Text {
                     anchors.centerIn: parent
                     visible: qrCodeImage.status === Image.Error
-                    text: "Failed to generate QR code"
-                    color: systemPalette.text // Dynamic text color
+                    text: qsTr("Failed to generate QR code")
+                    color: "#6B7280"
                 }
             }
         }
 
-        // Instruction text
-        Label {
+        Text {
             Layout.fillWidth: true
-            text: "Scan this QR code to transfer\nthe Magic Cloud Keys to another device"
+            text: qsTr("Scan this QR code to transfer the Magic Cloud Keys to another device")
             horizontalAlignment: Text.AlignHCenter
             wrapMode: Text.WordWrap
-            color: systemPalette.text // Adapts to dark/light mode
-            font.pixelSize: 14
+            color: Theme.subtext
+            font.pixelSize: 13
+        }
+
+        PillButton {
+            Layout.alignment: Qt.AlignHCenter
+            text: qsTr("Close")
+            onClicked: root.close()
         }
     }
 }
